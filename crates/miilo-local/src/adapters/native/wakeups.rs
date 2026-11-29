@@ -65,13 +65,29 @@ impl Wakeups {
             targets,
         };
         for session in config["sessions"].as_array().into_iter().flatten() {
-            out.watch(Path::new(
-                session["path"]
-                    .as_str()
-                    .ok_or("Missing selected transcript")?,
-            ))?;
+            out.watch_session(session)?;
         }
         Ok(out)
+    }
+    pub(super) fn watch_session(&mut self, session: &Value) -> Result<()> {
+        self.watch(Path::new(
+            session["path"]
+                .as_str()
+                .ok_or("Missing selected transcript")?,
+        ))?;
+        if session["kind"] == "antigravity" {
+            let root = Path::new(
+                session["root"]
+                    .as_str()
+                    .ok_or("Missing Antigravity storage")?,
+            );
+            let id = session["conversationId"]
+                .as_str()
+                .ok_or("Missing Antigravity conversation ID")?;
+            let path = crate::antigravity::discovery::transcript_path(root, id)?;
+            self.watch(&path)?;
+        }
+        Ok(())
     }
     pub(super) fn watch(&mut self, path: &Path) -> Result<()> {
         let database = path.extension().is_some_and(|e| e == "db");

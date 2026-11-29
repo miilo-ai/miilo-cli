@@ -91,9 +91,7 @@ pub(super) async fn run(mut config: Value, once: bool) -> Result<()> {
                     }
                     session.observation.state = "waiting";
                     if let Some(wakeups) = &mut wakeups {
-                        wakeups.watch(Path::new(
-                            item["path"].as_str().ok_or("Missing selected transcript")?,
-                        ))?;
+                        wakeups.watch_session(&item)?;
                     }
                     config["sessions"].as_array_mut().unwrap().push(item);
                     save_config(&config_path()?, &config)?;

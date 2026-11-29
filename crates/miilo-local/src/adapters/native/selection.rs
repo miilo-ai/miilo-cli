@@ -22,6 +22,21 @@ pub(super) async fn resolve(mut chosen: Vec<Value>) -> Result<Vec<Value>> {
                 &root
             )?);
             item["root"] = json!(root);
+        } else if item["kind"] == "antigravity" {
+            let mut found = None;
+            for root in super::inventory::antigravity_roots() {
+                if !root.exists() {
+                    continue;
+                }
+                let Ok(available) = crate::antigravity::discovery::sessions(&root) else {
+                    continue;
+                };
+                if let Some(session) = available.into_iter().find(|s| s["id"] == item["id"]) {
+                    found = Some(session);
+                    break;
+                }
+            }
+            *item = found.ok_or("Selected Antigravity session disappeared")?;
         } else if item["kind"] == "grok" {
             let available = crate::grok::discovery::sessions(&super::inventory::grok_root())?;
             let found = available
@@ -84,7 +99,16 @@ pub(super) fn select(request: &Value, available: &Value) -> Result<Vec<Value>> {
         if found["observable"] != true
             || !matches!(
                 found["kind"].as_str(),
-                Some("codex" | "cursor" | "opencode" | "devin" | "claude" | "grok" | "hermes")
+                Some(
+                    "codex"
+                        | "cursor"
+                        | "opencode"
+                        | "devin"
+                        | "claude"
+                        | "grok"
+                        | "hermes"
+                        | "antigravity"
+                )
             )
         {
             return Err("This agent does not support local import yet".into());

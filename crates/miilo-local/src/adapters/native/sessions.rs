@@ -3,6 +3,7 @@ pub(super) fn provider_id(kind: &str, id: &str) -> String {
     format!("{kind}-{:x}", Sha256::digest(id.as_bytes()))[..kind.len() + 17].to_owned()
 }
 pub(super) enum Tail {
+    Antigravity(crate::antigravity::reader::Reader),
     Codex(crate::codex::transcript::TranscriptTail),
     Cursor(crate::transcript::TranscriptTail),
     Claude(crate::claude::transcript::TranscriptTail),
@@ -12,6 +13,7 @@ pub(super) enum Tail {
 impl Tail {
     pub(super) fn read(&mut self, state: &mut Observation) -> Result<()> {
         match self {
+            Self::Antigravity(t) => t.read(state),
             Self::Codex(t) => t.read(state),
             Self::Cursor(t) => t.read(state),
             Self::Claude(t) => t.read(state),
@@ -36,6 +38,7 @@ pub(super) fn sessions(config: &Value) -> Result<Vec<Session>> {
         let path = Path::new(item["path"].as_str().ok_or("No selected transcript")?);
         let root = Path::new(item["root"].as_str().ok_or("No transcript root")?);
         let selected = match kind {
+            "antigravity" => crate::antigravity::discovery::authorized_path(path, root)?,
             "codex" => discovery::authorized_path(path, root)?,
             "cursor" => crate::cursor::discovery::authorized_path(path, root)?,
             "claude" => crate::claude::discovery::authorized_path(path, root)?,
@@ -47,7 +50,16 @@ pub(super) fn sessions(config: &Value) -> Result<Vec<Session>> {
             )?,
             _ => return Err("Unsupported observation adapter".into()),
         };
-        let tail = if kind == "codex" {
+        let tail = if kind == "antigravity" {
+            Tail::Antigravity(crate::antigravity::reader::Reader::new(
+                selected,
+                root.to_path_buf(),
+                item["conversationId"]
+                    .as_str()
+                    .ok_or("Missing Antigravity conversation ID")?
+                    .into(),
+            ))
+        } else if kind == "codex" {
             Tail::Codex(crate::codex::transcript::TranscriptTail::new(selected))
         } else if kind == "grok" {
             Tail::Grok(crate::grok::transcript::TranscriptTail::new(selected))

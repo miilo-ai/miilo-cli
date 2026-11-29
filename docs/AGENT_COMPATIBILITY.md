@@ -11,6 +11,7 @@ start or resume agents, call models, sign users in, or require a Miilo server.
 | OpenCode | Local SQLite sessions, assistant text and tool names | SQLite schema qualified against 1.19.3 |
 | Devin CLI | Local SQLite sessions and assistant text on the current branch | Schema qualified against 3000.11.92; local CLI only |
 | Grok CLI | Selected `chat_history.jsonl`, visible assistant strings | Format 1, qualified against 1.0.60 |
+| Antigravity | Selected main-session transcript and local index | CLI 1.5.19 schema; App/IDE stores checked for compatibility |
 | Hermes | Local CLI sessions and active assistant message rows in SQLite | Live replies and follow-up observation qualified against 0.22.2 on macOS |
 
 Claude Desktop chat, Cowork and Devin Cloud sessions are not covered by these adapters. A local
@@ -32,6 +33,7 @@ stream. What appears depends on what the source records and its adapter supports
 | OpenCode | Bounded tool names from assistant tool parts |
 | Devin CLI | Visible assistant text; no structured tool-call extraction |
 | Grok CLI | Visible assistant string records; tool payloads are excluded |
+| Antigravity | Visible planner replies and bounded tool names; no arguments/results |
 | Hermes | Active visible assistant text; tool-call payloads are excluded |
 
 Tool arguments and results are not forwarded. A source that has not yet persisted
@@ -52,7 +54,7 @@ for the distinction between fixture coverage and live provider checks.
 Run `miilo local discover /path/to/project`, then `miilo local setup /path/to/project`
 and choose the existing sessions to observe. The native launcher session picker
 consumes the same discovery/import contract. Folder groups support Codex, Cursor,
-Claude Code, OpenCode, Devin, Grok, Hermes, or all supported sources. Existing enrollments are preserved.
+Claude Code, OpenCode, Devin, Grok, Hermes, Antigravity, or all supported sources. Existing enrollments are preserved.
 
 Default database locations follow `XDG_DATA_HOME`, or `~/.local/share`:
 
@@ -164,3 +166,49 @@ snapshot publication with an exact visible-reply match. A follow-up appeared
 through the running observer without restarting or reimporting. Both turns
 finished with zero tool calls; snapshots exposed no control actions. This
 qualifies session observation, not tool execution or messaging-gateway sessions.
+
+## Antigravity
+
+Antigravity discovery reads the local `conversation_summaries.db` index and only
+main-session metadata. It does not run `agy`, inspect account files, install hooks,
+resume work, or infer authorization from a Google subscription. The documented
+[transcript locations](https://antigravity.google/docs/hooks) are:
+
+- CLI: `~/.gemini/antigravity-cli`.
+- App: `~/.gemini/antigravity`.
+- IDE: `~/.gemini/antigravity-ide`.
+
+Set `MIILO_ANTIGRAVITY_HOME` to one absolute app-data directory to observe a
+nonstandard store instead. Alternatively, `MIILO_ANTIGRAVITY_EXTRA_HOMES` adds
+explicit stores to the defaults, using the platform's path-list separator (`:`
+on Linux/macOS). These are directories containing the index and `brain`, not
+credential directories or project working directories. Session identities include
+a store-specific digest so identical conversation UUIDs in two stores stay
+separate. Explicit import and folder-group consent still apply; discovery alone
+does not enroll anything. These environment settings persist in a newly installed
+collector service for future matching-session discovery.
+
+The reader follows only the selected UUID's
+`brain/<UUID>/.system_generated/logs/transcript.jsonl`. It emits bounded visible
+`PLANNER_RESPONSE` text and tool names, excluding thinking, user/system content,
+tool arguments/results, private title/preview fields, and unknown record shapes.
+Newline-complete appends and session-index/WAL notifications wake collection;
+the shared five-second heartbeat repairs missed notifications. Idle/cancelled,
+stale, or unrecognized index states cannot keep a robot working indefinitely.
+Bootstrap history is idle; repeated reads do not create activity. Running/busy
+states are qualified local observations, not proof of process liveness or a
+completed task. Approval requests are not inferred from prose or tool errors.
+
+The index is opened read-only, without migrations. Missing or incompatible
+schemas fail closed. Missing sessions, nested subagents, linked/foreign-owned
+artifacts, rewritten/truncated transcripts and replacement databases are rejected;
+replacement or rewinds require explicit reconnection. No local control actions
+are exposed by this observation adapter. Factory's Antigravity execution adapter
+is a separate integration with separate authorization.
+
+The installed CLI 1.5.19 storage shape is the qualification target. App/IDE use
+the documented locations and same schema checks; location support alone does not
+constitute a live App/IDE acceptance test. Fixtures cover native discovery/import,
+WAL status changes, transcript updates, privacy, stable polling, restart behavior,
+store isolation and invalid storage. Live CLI validation results should identify
+the installed version and distinguish observation from inference.

@@ -1161,6 +1161,7 @@ dependencies = [
  "miilo-telemetry",
  "opentelemetry-proto",
  "prost",
+ "rusqlite",
  "serde",
  "serde_json",
  "tempfile",

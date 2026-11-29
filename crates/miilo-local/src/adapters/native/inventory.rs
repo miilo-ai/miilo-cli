@@ -11,6 +11,21 @@ pub(super) fn grok_root() -> PathBuf {
         .unwrap_or_else(|| home().join(".grok"))
         .join("sessions")
 }
+pub(super) fn antigravity_roots() -> Vec<PathBuf> {
+    if let Some(root) = env::var_os("MIILO_ANTIGRAVITY_HOME") {
+        return vec![root.into()];
+    }
+    let mut roots: Vec<_> = ["antigravity-cli", "antigravity", "antigravity-ide"]
+        .iter()
+        .map(|kind| home().join(".gemini").join(kind))
+        .collect();
+    if let Some(extra) = env::var_os("MIILO_ANTIGRAVITY_EXTRA_HOMES") {
+        roots.extend(env::split_paths(&extra).filter(|path| path.is_absolute()));
+    }
+    roots.sort();
+    roots.dedup();
+    roots
+}
 pub(super) async fn inventory(directory: &Path) -> Value {
     let mut sessions = vec![];
     let mut errors = vec![];
@@ -45,6 +60,14 @@ pub(super) async fn inventory(directory: &Path) -> Value {
         match crate::grok::discovery::sessions(&grok) {
             Ok(items) => sessions.extend(items),
             Err(_) => errors.push("Grok local discovery unavailable"),
+        }
+    }
+    for root in antigravity_roots() {
+        if root.exists() {
+            match crate::antigravity::discovery::sessions(&root) {
+                Ok(items) => sessions.extend(items),
+                Err(_) => errors.push("Antigravity local discovery unavailable"),
+            }
         }
     }
     let claude = claude_root();

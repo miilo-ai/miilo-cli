@@ -21,6 +21,9 @@ pub async fn execute(args: &[String]) -> Result<(), String> {
     Err("Local transcript observation currently requires Linux or macOS; remote Miilo commands work on this platform.".into())
 }
 #[cfg(unix)]
+#[path = "adapters/antigravity/mod.rs"]
+mod antigravity;
+#[cfg(unix)]
 #[path = "adapters/claude/mod.rs"]
 mod claude;
 #[cfg(unix)]
@@ -39,6 +42,8 @@ mod transcript;
 /// Read-only infrastructure adapters. Callers own explicit consent and path selection.
 #[cfg(unix)]
 pub mod adapters {
+    pub use crate::antigravity::discovery as antigravity_discovery;
+    pub use crate::antigravity::reader::Reader as AntigravityReader;
     pub use crate::claude::discovery as claude_discovery;
     pub use crate::claude::transcript::TranscriptTail as ClaudeTranscriptTail;
     pub use crate::codex::discovery as codex_discovery;

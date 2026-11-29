@@ -186,7 +186,10 @@ credential directories or project working directories. Session identities includ
 a store-specific digest so identical conversation UUIDs in two stores stay
 separate. Explicit import and folder-group consent still apply; discovery alone
 does not enroll anything. These environment settings persist in a newly installed
-collector service for future matching-session discovery.
+collector service for future matching-session discovery. Already-enrolled stores
+are also rediscovered from Miilo's protected selection configuration, so a GUI
+launched without the service's environment can still list those sessions. This
+does not search other account profiles or enroll new sources.
 
 The reader follows only the selected UUID's
 `brain/<UUID>/.system_generated/logs/transcript.jsonl`. It emits bounded visible

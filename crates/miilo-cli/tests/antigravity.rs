@@ -97,18 +97,29 @@ fn native_discovery_import_notifications_status_restart_and_isolation() {
         .join(".system_generated/logs/transcript.jsonl");
     fs::create_dir_all(log.parent().unwrap()).unwrap();
     fs::write(&log,format!("{}\n",json!({"type":"USER_INPUT","created_at":"2026-11-01T00:00:00Z","content":"PRIVATE_PROMPT"}))).unwrap();
+    let cursor_id = "22222222-2222-2222-2222-222222222222";
+    let cursor = home.join(format!(
+        "no-cursor/project/agent-transcripts/{cursor_id}/{cursor_id}.jsonl"
+    ));
+    fs::create_dir_all(cursor.parent().unwrap()).unwrap();
+    fs::write(&cursor,format!("{}\n",json!({"role":"assistant","message":{"content":[{"type":"text","text":"SECOND_SOURCE_UNCHANGED"}]}}))).unwrap();
     let discovered = run(&home, &["discover"], None);
-    let selected = &discovered["sessions"][0];
+    let selected = discovered["sessions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["kind"] == "antigravity")
+        .unwrap();
     assert_eq!(
         selected["kind"], "antigravity",
         "Antigravity must be discoverable through the native CLI"
     );
-    let request = json!({"project":project,"sessions":[{"kind":"antigravity","id":selected["id"],"path":"/forged","conversationId":"forged"}],"groups":[{"name":"Research","folder":project,"pattern":"","kind":"antigravity","future":false}],"startService":false,"connectWidget":false});
+    let request = json!({"project":project,"sessions":[{"kind":"antigravity","id":selected["id"],"path":"/forged","conversationId":"forged"},{"kind":"cursor","id":cursor_id}],"groups":[{"name":"Research","folder":project,"pattern":"","kind":"antigravity","future":false}],"startService":false,"connectWidget":false});
     let receipt = run(&home, &["import"], Some(request.clone()));
     assert_eq!(receipt["mode"], "local");
     run(&home, &["import"], Some(request));
     let saved: Value = serde_json::from_slice(&fs::read(home.join("local.json")).unwrap()).unwrap();
-    assert_eq!(saved["sessions"].as_array().unwrap().len(), 1);
+    assert_eq!(saved["sessions"].as_array().unwrap().len(), 2);
     assert_ne!(saved["sessions"][0]["path"], "/forged");
     assert_eq!(saved["sessions"][0]["conversationId"], ID);
     let initial = snapshot(&home);
@@ -149,4 +160,26 @@ fn native_discovery_import_notifications_status_restart_and_isolation() {
     run(&home, &["run", "--once"], None);
     assert_eq!(snapshot(&home)["workItems"][0]["lifecycle"], "waiting");
     assert_eq!(fs::read(&log).unwrap(), before);
+    // Losing one selected source must not take the whole collector down on restart.
+    drop(db);
+    fs::remove_file(&log).unwrap();
+    fs::remove_file(root.join("conversation_summaries.db")).unwrap();
+    let previous = snapshot(&home)["snapshotId"].clone();
+    let _observer = Observer(
+        command(&home)
+            .arg("run")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    let missing = wait(&home, |v| v["snapshotId"] != previous);
+    assert_eq!(missing["workItems"][0]["health"], "unreachable");
+    assert!(
+        missing["workItems"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|w| w["health"] == "healthy" && w["summary"] == "SECOND_SOURCE_UNCHANGED")
+    );
 }

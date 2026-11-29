@@ -44,6 +44,20 @@ pub(super) fn selected(path: &Path, root: &Path) -> Result<PathBuf> {
     Ok(cursor)
 }
 
+/// Validate a saved selection without requiring the source to still exist.
+/// Every actual read separately calls `authorized_path`.
+pub fn configured_path(path: &Path, root: &Path) -> Result<PathBuf> {
+    if !root.is_absolute()
+        || root
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+        || path != root.join(INDEX)
+    {
+        return Err("Invalid configured Antigravity index path".into());
+    }
+    Ok(path.to_path_buf())
+}
+
 pub fn authorized_path(path: &Path, root: &Path) -> Result<PathBuf> {
     if path != root.join(INDEX) {
         return Err("Select the Antigravity session index".into());

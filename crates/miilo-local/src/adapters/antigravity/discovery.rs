@@ -1,5 +1,5 @@
-pub use super::index::authorized_path;
 use super::index::{self, INDEX, Result};
+pub use super::index::{authorized_path, configured_path};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{

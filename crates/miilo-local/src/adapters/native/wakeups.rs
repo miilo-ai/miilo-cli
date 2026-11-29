@@ -70,11 +70,11 @@ impl Wakeups {
         Ok(out)
     }
     pub(super) fn watch_session(&mut self, session: &Value) -> Result<()> {
-        self.watch(Path::new(
+        let path = Path::new(
             session["path"]
                 .as_str()
                 .ok_or("Missing selected transcript")?,
-        ))?;
+        );
         if session["kind"] == "antigravity" {
             let root = Path::new(
                 session["root"]
@@ -84,8 +84,17 @@ impl Wakeups {
             let id = session["conversationId"]
                 .as_str()
                 .ok_or("Missing Antigravity conversation ID")?;
-            let path = crate::antigravity::discovery::transcript_path(root, id)?;
-            self.watch(&path)?;
+            // An unavailable source stays isolated and visible as unreachable.
+            // Missing/unsupported notifications use the existing heartbeat; the
+            // reader still validates every path before opening it.
+            if let Ok(path) = crate::antigravity::discovery::authorized_path(path, root) {
+                let _ = self.watch(&path);
+            }
+            if let Ok(path) = crate::antigravity::discovery::transcript_path(root, id) {
+                let _ = self.watch(&path);
+            }
+        } else {
+            self.watch(path)?;
         }
         Ok(())
     }

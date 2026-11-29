@@ -38,7 +38,7 @@ pub(super) fn sessions(config: &Value) -> Result<Vec<Session>> {
         let path = Path::new(item["path"].as_str().ok_or("No selected transcript")?);
         let root = Path::new(item["root"].as_str().ok_or("No transcript root")?);
         let selected = match kind {
-            "antigravity" => crate::antigravity::discovery::authorized_path(path, root)?,
+            "antigravity" => crate::antigravity::discovery::configured_path(path, root)?,
             "codex" => discovery::authorized_path(path, root)?,
             "cursor" => crate::cursor::discovery::authorized_path(path, root)?,
             "claude" => crate::claude::discovery::authorized_path(path, root)?,

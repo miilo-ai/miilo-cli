@@ -122,6 +122,21 @@ fn native_discovery_import_notifications_status_restart_and_isolation() {
     assert_eq!(saved["sessions"].as_array().unwrap().len(), 2);
     assert_ne!(saved["sessions"][0]["path"], "/forged");
     assert_eq!(saved["sessions"][0]["conversationId"], ID);
+    let inventory = command(&home)
+        .env_remove("MIILO_ANTIGRAVITY_HOME")
+        .arg("discover")
+        .output()
+        .unwrap();
+    assert!(inventory.status.success());
+    let inventory: Value = serde_json::from_slice(&inventory.stdout).unwrap();
+    assert!(
+        inventory["sessions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|s| s["id"] == selected["id"]),
+        "an explicitly enrolled custom store must remain discoverable without inherited service environment"
+    );
     let initial = snapshot(&home);
     let observer = Observer(
         command(&home)

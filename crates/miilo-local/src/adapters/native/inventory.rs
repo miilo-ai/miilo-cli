@@ -12,15 +12,44 @@ pub(super) fn grok_root() -> PathBuf {
         .join("sessions")
 }
 pub(super) fn antigravity_roots() -> Vec<PathBuf> {
-    if let Some(root) = env::var_os("MIILO_ANTIGRAVITY_HOME") {
-        return vec![root.into()];
-    }
-    let mut roots: Vec<_> = ["antigravity-cli", "antigravity", "antigravity-ide"]
-        .iter()
-        .map(|kind| home().join(".gemini").join(kind))
-        .collect();
-    if let Some(extra) = env::var_os("MIILO_ANTIGRAVITY_EXTRA_HOMES") {
-        roots.extend(env::split_paths(&extra).filter(|path| path.is_absolute()));
+    let mut roots: Vec<PathBuf> = if let Some(root) = env::var_os("MIILO_ANTIGRAVITY_HOME") {
+        vec![root.into()]
+    } else {
+        let mut defaults: Vec<_> = ["antigravity-cli", "antigravity", "antigravity-ide"]
+            .iter()
+            .map(|kind| home().join(".gemini").join(kind))
+            .collect();
+        if let Some(extra) = env::var_os("MIILO_ANTIGRAVITY_EXTRA_HOMES") {
+            defaults.extend(env::split_paths(&extra).filter(|path| path.is_absolute()));
+        }
+        defaults
+    };
+    // GUI launch environments can differ from the collector's service. Keep
+    // already-consented stores visible using Miilo's own protected selection;
+    // never inspect provider profiles/account settings to find other stores.
+    if let Ok(path) = config_path() {
+        if let Ok(text) = private_read(&path) {
+            if let Ok(config) = serde_json::from_str::<Value>(&text) {
+                if config["version"] == 2 && config["mode"] == "local" {
+                    for session in config["sessions"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .take(100)
+                    {
+                        if session["kind"] == "antigravity" {
+                            if let Some(root) = session["root"]
+                                .as_str()
+                                .map(PathBuf::from)
+                                .filter(|p| p.is_absolute())
+                            {
+                                roots.push(root);
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
     roots.sort();
     roots.dedup();

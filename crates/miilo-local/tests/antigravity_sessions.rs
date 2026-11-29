@@ -216,3 +216,22 @@ fn linked_parent_or_sqlite_sidecar_cannot_escape_selected_storage() {
     assert!(antigravity_discovery::sessions(&f.root).is_err());
     assert!(antigravity_discovery::sessions(std::path::Path::new("relative-store")).is_err());
 }
+
+#[test]
+fn tool_only_steps_replace_stale_replies_without_exposing_payloads() {
+    let f = Fixture::new();
+    f.append(f.reply("Earlier reply"));
+    let mut reader = f.reader();
+    let mut state = f.state();
+    reader.read(&mut state).unwrap();
+    f.status("CASCADE_RUN_STATUS_RUNNING");
+    f.append(json!({"type":"PLANNER_RESPONSE","source":"MODEL","status":"DONE","created_at":chrono::Utc::now().to_rfc3339(),"thinking":"PRIVATE_REASONING","tool_calls":[{"name":"read_file","args":{"token":"PRIVATE_ARGUMENT"}}]}));
+    reader.read(&mut state).unwrap();
+    let snapshot = state.snapshot().unwrap();
+    assert_eq!(snapshot.work_items[0].summary, "Tool started: read_file");
+    assert!(
+        !serde_json::to_string(&snapshot)
+            .unwrap()
+            .contains("PRIVATE")
+    );
+}

@@ -201,8 +201,9 @@ completed task. Approval requests are not inferred from prose or tool errors.
 
 The index is opened read-only, without migrations. Missing or incompatible
 schemas fail closed. Missing sessions, nested subagents, linked/foreign-owned
-artifacts, rewritten/truncated transcripts and replacement databases are rejected;
-replacement or rewinds require explicit reconnection. No local control actions
+artifacts, replaced/shrunken transcripts and replacement databases are rejected;
+replacement or rewinds require explicit reconnection. In-place edits to already
+consumed history are not an authoritative branch/rewind view. No local control actions
 are exposed by this observation adapter. Factory's Antigravity execution adapter
 is a separate integration with separate authorization.
 

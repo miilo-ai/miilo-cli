@@ -9,7 +9,8 @@ pub(super) fn apply(row: &Value, state: &mut Observation) {
     if row["type"] != "PLANNER_RESPONSE" || row["source"] != "MODEL" || row["status"] != "DONE" {
         return;
     }
-    if let Some(text) = row["content"].as_str().filter(|s| !s.trim().is_empty()) {
+    let visible_text = row["content"].as_str().filter(|s| !s.trim().is_empty());
+    if let Some(text) = visible_text {
         let text: String = text
             .chars()
             .filter(|c| !c.is_control() || *c == '\n')
@@ -28,7 +29,13 @@ pub(super) fn apply(row: &Value, state: &mut Observation) {
             .take(80)
             .collect();
         if !name.is_empty() {
-            state.activity(&at, format!("Tool started: {name}"), "active");
+            let summary = format!("Tool started: {name}");
+            if visible_text.is_none() {
+                // Snapshot summaries prefer public_summary; do not leave an old
+                // reply masking a new tool-only step.
+                state.public_summary = Some(summary.clone());
+            }
+            state.activity(&at, summary, "active");
         }
     }
 }

@@ -13,7 +13,7 @@ authors = ["Miilo contributors"]
 publish = false
 
 [workspace.dependencies]
-miilo-adapter-sdk = { git = "https://github.com/miilo-ai/miilo-sdk", rev = "9c2c2d7423c4c41a7b5ee89459ac8f4f969467c3" }
+miilo-adapter-sdk = { git = "https://github.com/miilo-ai/miilo-sdk", rev = "3795e491e5051b50a1092457ca651b1c330c014d" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

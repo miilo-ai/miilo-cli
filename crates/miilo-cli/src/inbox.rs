@@ -17,6 +17,7 @@ fn invocation(command: &InboxCommand) -> Result<ActionInvocation> {
         confirmed_at,
         method,
         until,
+        work_url,
     } = command
     else {
         return Err("Decision required".into());
@@ -29,6 +30,9 @@ fn invocation(command: &InboxCommand) -> Result<ActionInvocation> {
         "accept" => action::ACCEPT,
         "defer" => action::DEFER,
         "dismiss" => action::DISMISS,
+        "handle" => action::HANDLE,
+        "release" => action::RELEASE,
+        "handoff" => action::HANDOFF,
         _ => return Err("Unsupported action".into()),
     };
     let mut input = serde_json::Map::new();
@@ -38,6 +42,12 @@ fn invocation(command: &InboxCommand) -> Result<ActionInvocation> {
         input.insert("until".into(), until.clone().into());
     } else if until.is_some() {
         return Err("--until is only valid for defer".into());
+    }
+    if let Some(url) = work_url {
+        if action_id != action::HANDLE {
+            return Err("--work-url is only valid for handle".into());
+        }
+        input.insert("workUrl".into(), url.clone().into());
     }
     Ok(ActionInvocation {
         protocol_version: "0.1".into(),

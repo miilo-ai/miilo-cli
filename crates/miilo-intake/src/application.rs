@@ -24,6 +24,11 @@ pub fn import(state: &mut State, input: Submission, now: DateTime<Utc>) -> Resul
         return Err("Inbox capacity reached".into());
     }
     let generation = state.entries.get(&input.id).map_or(1, |e| e.generation + 1);
+    let manual = state.entries.get(&input.id).is_some_and(|e| e.manual);
+    let manual_link = state
+        .entries
+        .get(&input.id)
+        .and_then(|e| e.manual_link.clone());
     state.entries.insert(
         input.id.clone(),
         Entry {
@@ -32,6 +37,8 @@ pub fn import(state: &mut State, input: Submission, now: DateTime<Utc>) -> Resul
             decision: DecisionState::Pending,
             execution: ExecutionState::NotStarted,
             deferred_until: None,
+            manual,
+            manual_link,
             job: None,
             updated_at: now,
         },
@@ -92,20 +99,51 @@ pub fn decide(
         return Err("Work already accepted; dismissal is not cancellation".into());
     }
     match request.action_id.as_str() {
-        action::ACCEPT | action::DISMISS => {
+        action::ACCEPT | action::HANDOFF | action::DISMISS => {
+            if request.action_id == action::ACCEPT && entry.manual {
+                return Err("Manual ownership requires explicit handoff".into());
+            }
             if !request.input.is_empty() {
                 return Err("Unexpected action input".into());
             }
-            entry.decision = if request.action_id == action::ACCEPT {
-                DecisionState::Accepted
-            } else {
-                DecisionState::Dismissed
-            };
+            entry.decision =
+                if matches!(request.action_id.as_str(), action::ACCEPT | action::HANDOFF) {
+                    DecisionState::Accepted
+                } else {
+                    DecisionState::Dismissed
+                };
             entry.execution = if entry.decision == DecisionState::Accepted {
                 ExecutionState::Queued
             } else {
                 ExecutionState::NotStarted
             };
+            entry.deferred_until = None;
+            if entry.decision == DecisionState::Accepted {
+                entry.manual = false;
+                entry.manual_link = None;
+            }
+        }
+        action::HANDLE => {
+            if request.input.keys().any(|k| k != "workUrl") {
+                return Err("Unexpected ownership input".into());
+            }
+            let link = request
+                .input
+                .get("workUrl")
+                .map(|v| crate::ownership::link(v.as_str().ok_or("Invalid work URL")?))
+                .transpose()?;
+            entry.manual = true;
+            entry.manual_link = link;
+            entry.decision = DecisionState::Pending;
+            entry.deferred_until = None;
+        }
+        action::RELEASE => {
+            if !entry.manual || !request.input.is_empty() {
+                return Err("Only manual ownership can be released".into());
+            }
+            entry.manual = false;
+            entry.manual_link = None;
+            entry.decision = DecisionState::Pending;
             entry.deferred_until = None;
         }
         action::DEFER => {

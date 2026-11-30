@@ -142,3 +142,78 @@ fn replacing_an_inbox_cannot_reuse_the_previous_stream_cursor() {
     assert_ne!(before.cursor, after.cursor);
     assert_ne!(before.snapshot_id, after.snapshot_id);
 }
+
+#[test]
+fn manual_ownership_survives_refresh_requires_handoff_and_never_dispatches() {
+    use miilo_adapter_sdk::intake::{WORK_EXTENSION, WorkOwner};
+    let mut s = State::default();
+    app::import(&mut s, submission("r1"), now()).unwrap();
+    let mut claim = request(&s, action::HANDLE);
+    claim.input.insert(
+        "workUrl".into(),
+        "https://github.com/example/app/tree/APP-42/fix".into(),
+    );
+    app::decide(&mut s, claim.clone(), now()).unwrap();
+    let seq = s.sequence;
+    app::decide(&mut s, claim, now() + Duration::days(1)).unwrap();
+    assert_eq!(seq, s.sequence);
+    assert!(s.entries["task-1"].manual);
+    assert!(s.entries["task-1"].job.is_none());
+    let context = miilo_intake::ownership::context(&s.entries["task-1"]);
+    assert_eq!(context.owner, WorkOwner::Manual);
+    assert!(context.needs_handoff());
+    let view = miilo_intake::projection::snapshot(&s, now());
+    assert_eq!(
+        view.work_items[0].extensions.as_ref().unwrap()[WORK_EXTENSION]["owner"],
+        "manual"
+    );
+    assert!(
+        !view.work_items[0]
+            .actions
+            .iter()
+            .find(|a| a.id == action::ACCEPT)
+            .unwrap()
+            .available
+    );
+    let stale = request(&s, action::HANDOFF);
+    app::import(&mut s, submission("r2"), now()).unwrap();
+    assert!(s.entries["task-1"].manual);
+    assert!(app::decide(&mut s, stale, now()).is_err());
+    let mut accept = request(&s, action::ACCEPT);
+    accept.idempotency_key = Some("plain-accept".into());
+    accept.request_id = "plain-accept".into();
+    assert!(app::decide(&mut s, accept, now()).is_err());
+    let mut transfer = request(&s, action::HANDOFF);
+    transfer.request_id = "transfer".into();
+    transfer.idempotency_key = Some("transfer".into());
+    app::decide(&mut s, transfer, now()).unwrap();
+    assert_eq!(s.entries["task-1"].decision, DecisionState::Accepted);
+    assert!(!s.entries["task-1"].manual);
+    assert!(s.entries["task-1"].job.is_none());
+    let mut claim = request(&s, action::HANDLE);
+    claim.request_id = "late-claim".into();
+    claim.idempotency_key = Some("late-claim".into());
+    assert!(app::decide(&mut s, claim, now()).is_err());
+}
+
+#[test]
+fn manual_claim_rejects_secrets_and_release_only_removes_the_claim() {
+    let mut s = State::default();
+    app::import(&mut s, submission("r1"), now()).unwrap();
+    let mut claim = request(&s, action::HANDLE);
+    claim.input.insert(
+        "workUrl".into(),
+        "https://user:password@example.com/pull/1".into(),
+    );
+    assert!(app::decide(&mut s, claim, now()).is_err());
+    assert!(!s.entries["task-1"].manual);
+    let claim = request(&s, action::HANDLE);
+    app::decide(&mut s, claim, now()).unwrap();
+    let mut release = request(&s, action::RELEASE);
+    release.request_id = "release".into();
+    release.idempotency_key = Some("release".into());
+    app::decide(&mut s, release, now()).unwrap();
+    assert!(!s.entries["task-1"].manual);
+    assert_eq!(s.entries["task-1"].decision, DecisionState::Pending);
+    assert!(s.entries["task-1"].job.is_none());
+}

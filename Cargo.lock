@@ -1133,7 +1133,7 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 [[package]]
 name = "miilo-adapter-sdk"
 version = "0.3.1"
-source = "git+https://github.com/miilo-ai/miilo-sdk?rev=9c2c2d7423c4c41a7b5ee89459ac8f4f969467c3#9c2c2d7423c4c41a7b5ee89459ac8f4f969467c3"
+source = "git+https://github.com/miilo-ai/miilo-sdk?rev=3795e491e5051b50a1092457ca651b1c330c014d#3795e491e5051b50a1092457ca651b1c330c014d"
 dependencies = [
  "async-trait",
  "brotli",

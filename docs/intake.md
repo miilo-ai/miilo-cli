@@ -206,3 +206,9 @@ explicit `unix:///absolute/path` URL, or through a Miilo-compatible HTTPS backen
 Select the connection's observation session in your workspace before opening
 Inbox. The Omarchy client accepts a socket path directly in Settings → Intake.
 These are development integrations and require compatible unreleased builds.
+
+## Work you are handling
+
+Use `inbox decide PROVIDER/ITEM --action handle` with the same revision, request ID and confirmation timestamp flags as other decisions. Optionally add `--work-url https://github.com/example/app/pull/42`. The explicit claim survives source refresh and process restart. It neither accepts an executor job nor consumes an admission slot. `--action release` removes the claim without starting work; `--action handoff` explicitly authorizes transfer to the enrolled workflow. Ordinary `accept` is refused while manual ownership is active. Failed/uncertain retries retain the exact request identity.
+
+Adapters may expose `io.miilo.intake.work` with native status and linked-work evidence. A source link or in-progress status does not identify an actual running agent. An unavailable lookup must not be presented as proof that work is idle. The registered backend enforces enrollment and source checks regardless of client version.

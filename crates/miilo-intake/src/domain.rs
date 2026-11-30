@@ -36,6 +36,10 @@ pub struct Entry {
     pub execution: ExecutionState,
     pub deferred_until: Option<DateTime<Utc>>,
     #[serde(default)]
+    pub manual: bool,
+    #[serde(default)]
+    pub manual_link: Option<miilo_adapter_sdk::intake::WorkLink>,
+    #[serde(default)]
     pub job: Option<crate::execution::Job>,
     pub updated_at: DateTime<Utc>,
 }

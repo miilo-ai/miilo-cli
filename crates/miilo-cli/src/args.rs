@@ -143,7 +143,7 @@ pub enum InboxCommand {
     /// Invoke an advertised action; request/revision IDs bind the exact decision.
     Decide {
         target: String,
-        #[arg(long, value_parser=["accept", "defer", "dismiss"])]
+        #[arg(long, value_parser=["accept", "defer", "dismiss", "handle", "release", "handoff"])]
         action: String,
         #[arg(long)]
         revision: String,
@@ -156,5 +156,8 @@ pub enum InboxCommand {
         method: String,
         #[arg(long)]
         until: Option<String>,
+        /// Optional HTTPS branch/PR reference when claiming manual ownership.
+        #[arg(long)]
+        work_url: Option<String>,
     },
 }

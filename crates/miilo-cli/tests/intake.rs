@@ -270,3 +270,107 @@ async fn shutdown_closes_live_streams_and_releases_private_socket() {
     assert!(stopped, "active SSE prevented shutdown");
     assert!(!socket.exists());
 }
+
+#[test]
+fn cli_manual_claim_persists_across_processes_and_requires_explicit_transfer() {
+    let root = tempfile::tempdir().unwrap();
+    let state = root.path().join("state");
+    let state = state.to_str().unwrap();
+    let file = root.path().join("submission.json");
+    std::fs::write(&file,r#"{"id":"TASK-1","title":"Work","summary":"Synthetic","revision":"one","workflowId":"flow"}"#).unwrap();
+    assert!(
+        run(&["inbox", "--state", state, "import", file.to_str().unwrap()])
+            .status
+            .success()
+    );
+    let list = || -> serde_json::Value {
+        let out = run(&["inbox", "--state", state, "list"]);
+        assert!(out.status.success());
+        serde_json::from_slice(&out.stdout).unwrap()
+    };
+    let before = list();
+    let revision = before["items"][0]["revision"].as_str().unwrap();
+    let now = chrono::Utc::now().to_rfc3339();
+    let args = [
+        "inbox",
+        "--state",
+        state,
+        "decide",
+        "manual-intake/TASK-1",
+        "--action",
+        "handle",
+        "--revision",
+        revision,
+        "--request-id",
+        "claim",
+        "--confirmed-at",
+        &now,
+        "--work-url",
+        "https://github.com/example/app/pull/42",
+    ];
+    let first = run(&args);
+    assert!(
+        first.status.success(),
+        "{}",
+        String::from_utf8_lossy(&first.stderr)
+    );
+    assert_eq!(first.stdout, run(&args).stdout);
+    let claimed = list();
+    let item = &claimed["items"][0];
+    assert_eq!(
+        item["extensions"]["io.miilo.intake.work"]["owner"],
+        "manual"
+    );
+    assert_eq!(
+        item["extensions"]["io.miilo.intake"]["jobId"],
+        serde_json::Value::Null
+    );
+    assert_eq!(
+        item["extensions"]["io.miilo.intake.work"]["links"][0]["provenance"],
+        "owner_confirmed"
+    );
+    let revision = item["revision"].as_str().unwrap();
+    let now = chrono::Utc::now().to_rfc3339();
+    assert!(
+        !run(&[
+            "inbox",
+            "--state",
+            state,
+            "decide",
+            "manual-intake/TASK-1",
+            "--action",
+            "accept",
+            "--revision",
+            revision,
+            "--request-id",
+            "no-transfer",
+            "--confirmed-at",
+            &now
+        ])
+        .status
+        .success()
+    );
+    assert!(
+        run(&[
+            "inbox",
+            "--state",
+            state,
+            "decide",
+            "manual-intake/TASK-1",
+            "--action",
+            "handoff",
+            "--revision",
+            revision,
+            "--request-id",
+            "transfer",
+            "--confirmed-at",
+            &now
+        ])
+        .status
+        .success()
+    );
+    assert_eq!(
+        list()["items"][0]["extensions"]["io.miilo.intake"]["execution"],
+        "queued"
+    );
+}

@@ -22,6 +22,9 @@ pub fn snapshot(state: &State, now: DateTime<Utc>) -> ObservatorySnapshot {
                     action::ACCEPT.into(),
                     action::DEFER.into(),
                     action::DISMISS.into(),
+                    action::HANDLE.into(),
+                    action::RELEASE.into(),
+                    action::HANDOFF.into(),
                 ],
                 features: BTreeMap::from([
                     ("intake.v1".into(), true),
@@ -97,7 +100,7 @@ fn project_item(entry: &crate::domain::Entry) -> WorkItem {
         summary: entry.submission.summary.clone(),
         lifecycle,
         phase,
-        attention: if entry.decision == DecisionState::Pending {
+        attention: if entry.decision == DecisionState::Pending && !entry.manual {
             AttentionLevel::Decision
         } else if entry.execution == ExecutionState::Blocked {
             AttentionLevel::Intervention
@@ -119,20 +122,23 @@ fn project_item(entry: &crate::domain::Entry) -> WorkItem {
             .and_then(|j| j.report.as_ref())
             .and_then(|r| r.pr_url.clone()),
         updated_at: entry.updated_at,
-        extensions: Some(serde_json::Map::from_iter([(
-            EXTENSION.into(),
-            serde_json::to_value(details).unwrap(),
-        )])),
+        extensions: Some(serde_json::Map::from_iter([
+            (EXTENSION.into(), serde_json::to_value(details).unwrap()),
+            (
+                WORK_EXTENSION.into(),
+                serde_json::to_value(crate::ownership::context(entry)).unwrap(),
+            ),
+        ])),
     }
 }
 fn project_actions(entry: &crate::domain::Entry) -> Vec<AvailableAction> {
-    [(action::ACCEPT, "Accept"), (action::DEFER, "Later"), (action::DISMISS, "Dismiss")].into_iter().map(|(id,label)| {
+    [(action::ACCEPT, "Accept"), (action::DEFER, "Later"), (action::DISMISS, "Dismiss"), (action::HANDLE, "I’m handling this"), (action::RELEASE, "Release ownership"), (action::HANDOFF, "Hand to Factory")].into_iter().map(|(id,label)| {
         AvailableAction {
             id: id.into(), label: label.into(), risk: ActionRisk::Bounded, confirmation: ConfirmationRequirement::Explicit,
-            required_scopes: vec!["intake:decide".into()], available: entry.decision != DecisionState::Accepted,
+            required_scopes: vec!["intake:decide".into()], available: entry.decision != DecisionState::Accepted && match id { action::ACCEPT => !entry.manual, action::HANDOFF | action::RELEASE => entry.manual, _ => true },
             unavailable_reason: (entry.decision == DecisionState::Accepted).then(|| "Already accepted; cancellation is separate".into()),
             expires_at: None, idempotent: true,
-            input_schema: if id == action::DEFER { Some(serde_json::from_value(serde_json::json!({"type":"object","required":["until"],"additionalProperties":false,"properties":{"until":{"type":"string","format":"date-time"}}})).unwrap()) } else { None },
+            input_schema: if id == action::DEFER { Some(serde_json::from_value(serde_json::json!({"type":"object","required":["until"],"additionalProperties":false,"properties":{"until":{"type":"string","format":"date-time"}}})).unwrap()) } else if id == action::HANDLE { Some(serde_json::from_value(serde_json::json!({"type":"object","additionalProperties":false,"properties":{"workUrl":{"type":"string","format":"uri","maxLength":2048}}})).unwrap()) } else { None },
             native_url: None,
         }
     }).collect()

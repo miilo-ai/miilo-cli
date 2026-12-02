@@ -1,4 +1,5 @@
 """Exercise the exact native archive before its publishing job can start."""
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -42,6 +43,34 @@ for target in os.environ['TARGETS'].split(','):
             if len(local_binaries)!=1:raise RuntimeError('Native CLI archive must include miilo-local')
             local_version=subprocess.check_output([str(local_binaries[0]),'--version'],text=True,timeout=15).strip()
             if local_version.split()[-1]!=read_version(root):raise RuntimeError('Local engine archive version mismatch')
+            # Probe the extracted payload, never target/debug or a sibling checkout.
+            # Local manual state has no source accounts or executor configured.
+            env.update(MIILO_HOME=str(stage/'home'),
+                       XDG_CONFIG_HOME=str(stage/'config'),
+                       XDG_STATE_HOME=str(stage/'state'))
+            for key in ['GH_TOKEN', 'GITHUB_TOKEN']:
+                env.pop(key, None)
+            submission=stage/'submission.json'
+            submission.write_text(json.dumps({
+                'id':'release-probe', 'revision':'one', 'workflowId':'probe',
+                'title':'Synthetic release probe', 'summary':'No external executor'}))
+            def inbox(*args):
+                result=subprocess.run([str(binary),'--json','inbox','--state',
+                    str(stage/'inbox'),*args],env=env,capture_output=True,
+                    text=True,timeout=15,check=True)
+                return json.loads(result.stdout)
+            inbox('import',str(submission))
+            items=inbox('list')['items']
+            if len(items)!=1:raise RuntimeError('Installed Inbox import/list failed')
+            item=items[0]
+            result=inbox('decide',item['providerId']+'/'+item['id'],
+                '--action','accept','--revision',item['revision'],
+                '--request-id','release-probe', '--confirmed-at',
+                datetime.now(timezone.utc).isoformat())
+            if result['status']!='completed':raise RuntimeError('Installed Inbox decision failed')
+            if inbox('list')['items'][0]['extensions']['io.miilo.intake']['decision']!='accepted':
+                raise RuntimeError('Installed Inbox acceptance was not persisted')
+            print('Extracted archive Inbox import/list/accept passed')
             env['MIILO_MOCK_PORT']='38765'
             server=subprocess.Popen([sys.executable,'scripts/mock_api.py'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             try:

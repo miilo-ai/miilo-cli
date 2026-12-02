@@ -3,8 +3,10 @@
 The 0.6.0 candidate packages the incoming-work Inbox and ownership contracts
 against published SDK 0.4.0. Source builds do not establish published availability.
 CI verifies the exact SDK tag, downloads its crate and validates its checksum
-before qualification can succeed. Each native archive rehearsal also runs
-Inbox import/list/accept against its extracted executable before upload. See GitHub Releases for published binaries.
+before qualification can succeed. Each Linux/macOS archive rehearsal also runs
+Inbox import/list/accept against its extracted executable before upload. Windows
+checks Inbox command availability and the documented refusal to create a local
+Unix-permission store; remote HTTPS intake remains its supported path. See GitHub Releases for published binaries.
 
 ## Supported scope
 

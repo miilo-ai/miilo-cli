@@ -59,18 +59,30 @@ for target in os.environ['TARGETS'].split(','):
                     str(stage/'inbox'),*args],env=env,capture_output=True,
                     text=True,timeout=15,check=True)
                 return json.loads(result.stdout)
-            inbox('import',str(submission))
-            items=inbox('list')['items']
-            if len(items)!=1:raise RuntimeError('Installed Inbox import/list failed')
-            item=items[0]
-            result=inbox('decide',item['providerId']+'/'+item['id'],
-                '--action','accept','--revision',item['revision'],
-                '--request-id','release-probe', '--confirmed-at',
-                datetime.now(timezone.utc).isoformat())
-            if result['status']!='completed':raise RuntimeError('Installed Inbox decision failed')
-            if inbox('list')['items'][0]['extensions']['io.miilo.intake']['decision']!='accepted':
-                raise RuntimeError('Installed Inbox acceptance was not persisted')
-            print('Extracted archive Inbox import/list/accept passed')
+            if os.name=='nt':
+                help_text=subprocess.check_output([str(binary),'inbox','--help'],
+                    env=env,text=True,timeout=15)
+                if not all(command in help_text for command in ['import','list','decide','serve']):
+                    raise RuntimeError('Installed Windows archive lacks Inbox commands')
+                refused=subprocess.run([str(binary),'inbox','--state',str(stage/'inbox'),
+                    'import',str(submission)],env=env,capture_output=True,text=True,timeout=15)
+                if refused.returncode==0 or 'requires Unix permission semantics' not in refused.stderr+refused.stdout:
+                    raise RuntimeError('Windows private local Inbox did not fail closed as documented')
+                if (stage/'inbox').exists():raise RuntimeError('Windows created unsupported local Inbox state')
+                print('Windows Inbox command surface and private-store refusal passed; remote HTTPS intake is supported')
+            else:
+                inbox('import',str(submission))
+                items=inbox('list')['items']
+                if len(items)!=1:raise RuntimeError('Installed Inbox import/list failed')
+                item=items[0]
+                result=inbox('decide',item['providerId']+'/'+item['id'],
+                    '--action','accept','--revision',item['revision'],
+                    '--request-id','release-probe', '--confirmed-at',
+                    datetime.now(timezone.utc).isoformat())
+                if result['status']!='completed':raise RuntimeError('Installed Inbox decision failed')
+                if inbox('list')['items'][0]['extensions']['io.miilo.intake']['decision']!='accepted':
+                    raise RuntimeError('Installed Inbox acceptance was not persisted')
+                print('Extracted archive Inbox import/list/accept passed')
             env['MIILO_MOCK_PORT']='38765'
             server=subprocess.Popen([sys.executable,'scripts/mock_api.py'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             try:

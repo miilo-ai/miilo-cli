@@ -1,8 +1,8 @@
 # Incoming tasks
 
-This feature is under development on the task-intake branch; it is not part of
-the published 0.5.0 binary yet. The SDK, CLI and plugin changes must be delivered
-together with compatible dependency pins.
+Incoming-work support is packaged in the 0.6.0 candidate against SDK 0.4.0.
+Use the published 0.6.0 release after qualification; the 0.5.0 binary does not
+include these commands. Compatible plugin and backend contracts are required.
 
 Miilo supports three integration paths:
 

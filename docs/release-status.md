@@ -1,10 +1,9 @@
 # Release scope and validation
 
-Current published package: 0.4.0 (reviewed November 12, 2026).
-The 0.5.0 source candidate adds optional metadata-only operation tracing; it is
-not an already-published binary. See [operation tracing](telemetry.md).
-For available assets and subsequent versions, use GitHub Releases and the package manifests.
-Documentation-only changes do not require a package version bump.
+The 0.6.0 candidate packages the incoming-work Inbox and ownership contracts
+against published SDK 0.4.0. Source builds do not establish published availability.
+CI verifies the exact SDK tag, downloads its crate and validates its checksum
+before qualification can succeed. See GitHub Releases for published binaries.
 
 ## Supported scope
 

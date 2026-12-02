@@ -1132,8 +1132,8 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
 name = "miilo-adapter-sdk"
-version = "0.3.1"
-source = "git+https://github.com/miilo-ai/miilo-sdk?rev=3795e491e5051b50a1092457ca651b1c330c014d#3795e491e5051b50a1092457ca651b1c330c014d"
+version = "0.4.0"
+source = "git+https://github.com/miilo-ai/miilo-sdk?rev=53ccdc279c214d995f537d704b50f793c3e399ad#53ccdc279c214d995f537d704b50f793c3e399ad"
 dependencies = [
  "async-trait",
  "brotli",
@@ -1149,7 +1149,7 @@ dependencies = [
 
 [[package]]
 name = "miilo-cli"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "chrono",
  "clap",
@@ -1170,7 +1170,7 @@ dependencies = [
 
 [[package]]
 name = "miilo-client"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "bytes",
  "futures-util",
@@ -1186,7 +1186,7 @@ dependencies = [
 
 [[package]]
 name = "miilo-intake"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "axum",
  "chrono",
@@ -1207,7 +1207,7 @@ dependencies = [
 
 [[package]]
 name = "miilo-local"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "chrono",
  "fs2",
@@ -1226,7 +1226,7 @@ dependencies = [
 
 [[package]]
 name = "miilo-pairing"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -1249,7 +1249,7 @@ dependencies = [
 
 [[package]]
 name = "miilo-telemetry"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "chrono",
  "miilo-adapter-sdk",
@@ -2016,7 +2016,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
